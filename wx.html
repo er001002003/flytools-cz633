@@ -1,0 +1,371 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b5cab">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>机场天气中文速览</title>
+<style>
+  :root{--acc:#0b5cab;--line:#d7dee8;--bg:#f2f5f9}
+  *{box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","Segoe UI",sans-serif;background:var(--bg);color:#1a2433;margin:0;padding:20px}
+  .wrap{max-width:1000px;margin:0 auto}
+  h1{font-size:20px;color:var(--acc);margin:0 0 4px}
+  .sub{font-size:12.5px;color:#5a6b80;margin-bottom:16px;line-height:1.7}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 22px;margin-bottom:16px}
+  label{font-size:12.5px;font-weight:bold;display:block;margin:8px 0 3px;color:#33475e}
+  input[type=text]{width:100%;padding:8px 10px;border:1px solid #b8c4d4;border-radius:6px;font-size:13px;font-family:inherit}
+  button{background:var(--acc);color:#fff;border:none;border-radius:6px;padding:9px 20px;font-size:14px;cursor:pointer;margin:8px 6px 0 0}
+  button.ghost{background:#fff;color:var(--acc);border:1px solid var(--acc)}
+  button:hover{opacity:.88}
+  .hint{font-size:12px;color:#7a8698;margin-top:6px;line-height:1.6}
+  .apt{border:1px solid var(--line);border-left:5px solid var(--acc);border-radius:8px;padding:14px 18px;margin:12px 0;background:#fbfcfe}
+  .apt h2{font-size:17px;margin:0 0 6px;color:#16283c}
+  .chip{display:inline-block;font-size:11.5px;font-weight:bold;border-radius:4px;padding:2px 9px;margin-left:8px;color:#fff;vertical-align:2px}
+  .chip.VFR{background:#1b7f3b}.chip.MVFR{background:#0b5cab}.chip.IFR{background:#c62828}.chip.LIFR{background:#7b1fa2}
+  .secT{font-weight:bold;font-size:13px;color:#0b5cab;margin:10px 0 4px}
+  .zh{font-size:13.5px;line-height:1.9}
+  details{margin-top:6px}
+  summary{cursor:pointer;font-size:12px;color:#5a6b80}
+  pre{white-space:pre-wrap;word-break:break-all;font-size:12px;font-family:Consolas,monospace;background:#f4f7fb;border:1px solid #dde5ef;border-radius:6px;padding:8px 10px}
+  .tafseg{border-top:1px dashed #c9d5e3;padding:6px 0;font-size:13px;line-height:1.8}
+  .err{background:#fdecea;border:1px solid #f0b6b1;color:#b3261e;border-radius:8px;padding:10px 14px;font-size:13px;margin:10px 0;line-height:1.7}
+  .loading{color:#5a6b80;font-size:13px;padding:8px 0}
+  textarea#pasteRaw{width:100%;min-height:120px;font-family:Consolas,monospace;font-size:12.5px;border:1px solid #b8c4d4;border-radius:6px;padding:8px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>机场天气中文速览</h1>
+  <div class="sub">输入 ICAO 代码 → 自动拉取最新 METAR / TAF 并翻译成中文，附飞行天气等级色标。<br>
+  数据源：aviationweather.gov（美国国家天气局公开接口，一次请求同取 METAR+TAF）。结果本地缓存 25 分钟——期间重复查询不发请求（避免代理限流）；自动获取失败时回退显示缓存数据并醒目警告；全部失败可用「手动粘贴解码」（完全离线）。<b>仅供参考，飞行实施以 ATIS、签派和 EFB 资料为准。</b></div>
+
+  <div class="card">
+    <label>机场（ICAO，逗号分隔，最多建议 6 个）</label>
+    <input type="text" id="ids" value="ZGGG, HKJK" placeholder="如 ZGGG, HKJK, HUEN">
+    <button onclick="load()">查询</button>
+    <button class="ghost" onclick="load(true)">强制刷新</button>
+    <div class="hint" id="status">就绪。</div>
+    <details style="margin-top:12px">
+      <summary>📋 手动粘贴解码（离线备用，不联网）</summary>
+      <div class="hint">自动拉取失败时，从 EFB、ATIS 或任何气象网站复制 METAR / TAF 原文，粘贴到下面点解码。</div>
+      <textarea id="pasteRaw" placeholder="METAR HKJK 160700Z 03006KT CAVOK 23/14 Q1023 NOSIG&#10;TAF HKJK 160500Z 1606/1712 03006KT 9999 FEW025 NOSIG"></textarea>
+      <button onclick="decodePaste()">解码粘贴内容</button>
+      <div id="pasteOut"></div>
+    </details>
+  </div>
+
+  <div id="out"></div>
+</div>
+
+<script>
+const WX_PH={DZ:'毛毛雨',RA:'雨',SN:'雪',SG:'雪粒',IC:'冰晶',PE:'冰粒',PL:'冰珠',GR:'冰雹',GS:'小冰雹',UP:'未知降水',BR:'轻雾',FG:'雾',FU:'烟',DU:'尘',SA:'沙',HZ:'霾',PY:'水沫',PO:'尘卷风',SQ:'飑',FC:'漏斗云',SS:'沙暴',DS:'尘暴'};
+const WX_DESC={MI:'浅',PR:'局部',BC:'块状',DR:'低吹',BL:'吹',SH:'阵性',TS:'雷暴'};
+const CLD={FEW:'少云',SCT:'疏云',BKN:'多云',OVC:'阴',VV:'天视',NSC:'无重要云',NCD:'无对流云',SKC:'晴',CLR:'晴'};
+const CATZH={VFR:'目视天气 VFR',MVFR:'边缘目视 MVFR',IFR:'仪表气象 IFR',LIFR:'低仪表 LIFR'};
+const LABELZH={TEMPO:'短时',BECMG:'逐渐变为',INTER:'中间时段',NOSIG:'无重要变化'};
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+function decodeWx(toks){
+  let int='';const desc=[],phen=[];
+  for(const t of toks){
+    const parts=t.match(/^-|\+$|VC|MI|PR|BC|DR|BL|SH|TS|DZ|RA|SN|SG|IC|PE|PL|GR|GS|UP|BR|FG|FU|DU|SA|HZ|PY|PO|SQ|FC|SS|DS/g);
+    if(!parts)continue;
+    for(const p of parts){
+      if(p==='-'||p==='+'||p==='VC'){int=p;continue}
+      if(WX_DESC[p]){desc.push(WX_DESC[p]);continue}
+      if(WX_PH[p]){phen.push(WX_PH[p]);continue}
+    }
+  }
+  const pre=int==='-'?'小':int==='+'?'强':int==='VC'?'近处':'';
+  let s=pre+desc.join('')+phen.join('伴');
+  s=s.replace('阵性雨','阵雨').replace('阵性雪','阵雪');
+  return s;
+}
+function decodeClouds(toks){
+  const out=[];let ceilFt=null;
+  for(const t of toks){
+    const m=t.match(/^(FEW|SCT|BKN|OVC|VV|NSC|NCD|SKC|CLR)(\d{3})?(CB|TCU)?$/);
+    if(!m)continue;
+    const name=CLD[m[1]]||m[1];
+    if(m[2]){
+      const ft=+m[2]*100;
+      out.push(`${name}${m[3]?'（'+(m[3]==='CB'?'积雨云':'浓积云')+'）':''}，云高约${ft}英尺`);
+      if((m[1]==='BKN'||m[1]==='OVC'||m[1]==='VV')&&(ceilFt===null||ft<ceilFt))ceilFt=ft;
+    }else out.push(name);
+  }
+  return {text:out.join('；'),ceilFt};
+}
+function decodeWind(tok){
+  const m=tok.match(/^(VRB|\d{3})(\d{2,3})(G(\d{2,3}))?(KT|MPS)$/);
+  if(!m)return null;
+  const unit=m[5]==='MPS'?'米/秒':'节';
+  const dir=m[1]==='VRB'?'风向不定':m[1]+'°';
+  let s=`风 ${dir} ${+m[2]}${unit}`;
+  if(m[4])s+=`，阵风 ${+m[4]}${unit}`;
+  return s;
+}
+function decodeVis(tok){
+  let m;
+  if((m=tok.match(/^(\d{4})(NDV)?$/))){
+    const v=+m[1];
+    if(v>=9999)return{text:'能见度 10 公里以上',meters:10000};
+    if(v>=1000)return{text:`能见度 ${(v/1000).toFixed(v%1000?1:0)} 公里`,meters:v};
+    return{text:`能见度 ${v} 米`,meters:v};
+  }
+  if((m=tok.match(/^(\d+(?:\s?\d+)?\/\d+|\d+)SM$/))){
+    const sm=parseFloat(m[1].replace(/\s/g,''));
+    const km=sm*1.609;
+    return{text:`能见度 ${sm} 英里（约${km.toFixed(km<10?1:0)}公里）`,meters:km*1000};
+  }
+  if(tok==='M10SM')return{text:'能见度小于10英里',meters:0};
+  return null;
+}
+function catOf(visM,ceilFt){
+  const ceilM=ceilFt!=null?ceilFt*0.3048:null;
+  if((visM!=null&&visM<1600)||(ceilM!=null&&ceilM<150))return'LIFR';
+  if((visM!=null&&visM<4800)||(ceilM!=null&&ceilM<300))return'IFR';
+  if((visM!=null&&visM<8000)||(ceilM!=null&&ceilM<900))return'MVFR';
+  return'VFR';
+}
+function chip(cat){return`<span class="chip ${cat}">${CATZH[cat]}</span>`}
+
+function decodeCond(tokens){
+  const parts=[];let visM=null,ceilFt=null;
+  const wxBuf=[];
+  const flushWx=()=>{if(wxBuf.length){const s=decodeWx(wxBuf);if(s)parts.push('出现：<b>'+s+'</b>');wxBuf.length=0}};
+  for(const t of tokens){
+    if(/^(VRB|\d{3})\d{2,3}(G\d{2,3})?(KT|MPS)$/.test(t)){const w=decodeWind(t);if(w){flushWx();parts.push(w)}}
+    else if(/^(\d{4})(NDV)?$/.test(t)||/^\d+(\/\d+)?SM$/.test(t)||t==='M10SM'){
+      const d=decodeVis(t);if(d){flushWx();parts.push(d.text);if(visM===null)visM=d.meters}
+    }
+    else if(/^(?:[+-]|VC)?(?:MI|PR|BC|DR|BL|SH|TS|DZ|RA|SN|SG|IC|PE|PL|GR|GS|UP|BR|FG|FU|DU|SA|HZ|PY|PO|SQ|FC|SS|DS|VC)+$/.test(t)&&t.length>=2&&!/^\d/.test(t)){wxBuf.push(t)}
+    else if(/^(M?\d{2})\/(M?\d{2})$/.test(t)){flushWx();const a=t.split('/');const f=x=>x[0]==='-'?-+x.slice(1):+x;parts.push(`温度 ${f(a[0])}°C，露点 ${f(a[1])}°C`)}
+    else if(/^Q\d{4}$/.test(t)){flushWx();parts.push(`修正海压 QNH ${t.slice(1)} hPa`)}
+    else if(/^A\d{4}$/.test(t)){flushWx();parts.push(`修正海压 ${(+t.slice(1)/33.8639).toFixed(0)} hPa`)}
+    else if(/^TX(M?\d{2})\/\d{4}Z?$/.test(t)){flushWx();const m=t.match(/^TX(M?\d{2})\/(\d{4})Z?$/);const g=m[1];parts.push(`最高温 ${(g[0]==='M'?-1:1)*+g.replace('M','')}°C（${+m[2].slice(0,2)}日${m[2].slice(2,4)}Z）`)}
+    else if(/^TN(M?\d{2})\/\d{4}Z?$/.test(t)){flushWx();const m=t.match(/^TN(M?\d{2})\/(\d{4})Z?$/);const g=m[1];parts.push(`最低温 ${(g[0]==='M'?-1:1)*+g.replace('M','')}°C（${+m[2].slice(0,2)}日${m[2].slice(2,4)}Z）`)}
+    else if(t==='CAVOK'){flushWx();parts.push('CAVOK：能见度 10 公里以上，5000 英尺以下无云，无重要天气');if(visM===null)visM=10000}
+    else if(t==='NOSIG'){flushWx();parts.push('预计未来无重要变化')}
+  }
+  flushWx();
+  const cloudStr=tokens.filter(t=>/^(FEW|SCT|BKN|OVC|VV|NSC|NCD|SKC|CLR)(\d{3})?(CB|TCU)?$/.test(t)).join(' ');
+  if(cloudStr){const c=decodeClouds(cloudStr.split(/\s+/));if(c.text)parts.push(c.text);ceilFt=c.ceilFt}
+  return {text:parts.join('；'),visM,ceilFt};
+}
+
+function splitSegments(text){
+  const re=/(TEMPO|BECMG|INTER|FM\d{4,6}|NOSIG)/g;
+  const idxs=[];let m;
+  while((m=re.exec(text)))idxs.push({i:m.index,label:m[0],len:m[0].length});
+  if(!idxs.length)return[{label:'',body:text}];
+  const out=[];
+  if(idxs[0].i>0)out.push({label:'',body:text.slice(0,idxs[0].i)});
+  for(let k=0;k<idxs.length;k++){
+    const start=idxs[k].i+idxs[k].len;
+    const end=k+1<idxs.length?idxs[k+1].i:text.length;
+    out.push({label:idxs[k].label,body:text.slice(start,end)});
+  }
+  return out;
+}
+function fmtRange(tok){
+  let m;
+  if((m=tok.match(/^(\d{2})(\d{2})\/(\d{2})(\d{2})$/)))return`${+m[1]}日${m[2]}时 ~ ${+m[3]}日${m[4]}时 UTC`;
+  if((m=tok.match(/^FM(\d{2})(\d{4})$/)))return`${+m[1]}日${m[2].slice(0,2)}时${m[2].slice(2)}分起`;
+  if((m=tok.match(/^FM(\d{6})$/)))return`${+m[1].slice(0,2)}日${m[1].slice(2,4)}时${m[1].slice(4,6)}分起`;
+  return tok;
+}
+
+function renderMetar(metar,fallbackId){
+  const toks=metar.split(' ').filter(t=>t&&t!=='RMK');
+  let id=fallbackId||'';
+  if(/^[A-Z]{4}$/.test(toks[0])){id=toks[0];toks.shift()}
+  if(/^METAR$|^SPECI$/.test(toks[0]||''))toks.shift();
+  const timeTok=toks.find(t=>/^\d{6}Z$/.test(t))||'';
+  const auto=toks.includes('AUTO')?'（自动观测站）':'';
+  const dc=decodeCond(toks);
+  const cat=catOf(dc.visM,dc.ceilFt);
+  const ageH=(()=>{
+    if(!timeTok)return null;
+    const now=new Date();
+    let y=now.getUTCFullYear(),mo=now.getUTCMonth();
+    const d=+timeTok.slice(0,2);
+    if(d>now.getUTCDate()+1)mo-=1;
+    const obs=Date.UTC(y,mo,d,+timeTok.slice(2,4),+timeTok.slice(4,6));
+    const h=(Date.now()-obs)/36e5;
+    return isNaN(h)||h<0||h>48?null:h;
+  })();
+  return `<div class="apt"><h2>${esc(id||'实况报告')} ${chip(cat)}</h2>
+    <div class="secT">实况 METAR</div>
+    <div class="zh">观测时间：${timeTok?timeTok.slice(0,2)+'日'+timeTok.slice(2,4)+'时'+timeTok.slice(4,6)+'分 UTC':'?'}${ageH!=null?`（约 ${Math.max(0,Math.round(ageH))} 小时前）`:''}${auto}<br>${dc.text||'（无法完全解析，请展开原文核对）'}</div>
+    <details><summary>查看 METAR 原文</summary><pre>${esc(metar)}</pre></details></div>`;
+}
+function renderTaf(taf,fallbackId){
+  let t=taf.replace(/^TAF\s+/,'').trim();
+  const toks0=t.split(' ');
+  let id=fallbackId||'';
+  if(/^[A-Z]{4}$/.test(toks0[0])){id=toks0[0];toks0.shift()}
+  const toks=toks0;
+  const issue=toks.find(x=>/^\d{6}Z$/.test(x))||'';
+  const perTok=toks.find(x=>/^\d{4}\/\d{4}$/.test(x))||'';
+  let html=`<div class="apt"><h2>${esc(id||'预报')}</h2><div class="secT">预报 TAF${perTok?`（有效期 ${fmtRange(perTok)}）`:''}${issue?` ｜ 签发 ${issue.slice(0,2)}日${issue.slice(2,4)}时${issue.slice(4,6)}分 UTC`:''}</div>`;
+  const bodySegs=splitSegments(toks.slice(issue?toks.indexOf(issue)+1:1).join(' '));
+  for(const seg of bodySegs){
+    const bt=seg.body.trim();
+    if(!bt)continue;
+    const segToks=bt.split(' ');
+    let range='';
+    if(/^\d{4}\/\d{4}$|^FM\d{4,6}$/.test(segToks[0])){range=fmtRange(segToks[0]);segToks.shift()}
+    const dc=decodeCond(segToks);
+    const cat=(dc.visM!=null||dc.ceilFt!=null)?catOf(dc.visM,dc.ceilFt):null;
+    const lab=seg.label?(LABELZH[seg.label]||seg.label)+(range?` ${range}`:''):(range?range:'基本预报');
+    html+=`<div class="tafseg"><b>${esc(lab)}</b>${cat?chip(cat):''}<br>${dc.text||'—'}</div>`;
+  }
+  html+=`<details><summary>查看 TAF 原文</summary><pre>${esc(taf)}</pre></details></div>`;
+  return html;
+}
+function renderBlock(text){
+  const t=text.trim();
+  return /^TAF\b/.test(t)?renderTaf(t):renderMetar(t);
+}
+
+async function fetchWithTimeout(url,ms){
+  const ctl=new AbortController();
+  const timer=setTimeout(()=>ctl.abort(),ms||15000);
+  try{ return await fetch(url,{cache:'no-store',signal:ctl.signal}); }
+  finally{ clearTimeout(timer); }
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function fetchOne(url){
+  const r=await fetchWithTimeout(url,12000);
+  if(r.status===404)return'';
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const t=await r.text();
+  if(/NOT\s*FOUND|No data/i.test(t.trim()))return'';
+  return t.trim();
+}
+async function fetchViaProxy(url){
+  const r=await fetchWithTimeout('https://r.jina.ai/'+url,15000);
+  if(r.status===404)return'';
+  if(!r.ok)throw new Error('代理返回 HTTP '+r.status);
+  let t=await r.text();
+  const i=t.indexOf('Markdown Content:');
+  if(i>=0)t=t.slice(i+17);
+  t=t.trim();
+  if(/NOT\s*FOUND|No data/i.test(t))return'';
+  return t;
+}
+async function fetchRaw(url){
+  // 直连一次（CORS 拦截会立刻失败，不重试）；代理最多 3 次，限流/超时等 4 秒重试
+  let directErr=null;
+  try{ return await fetchOne(url); }
+  catch(e){ directErr=e; }
+  let lastErr=directErr;
+  for(let i=0;i<3;i++){
+    try{ return await fetchViaProxy(url); }
+    catch(e){ lastErr=e; if(i<2) await sleep(4000); }
+  }
+  throw lastErr||new Error('获取失败');
+}
+function splitReports(text){
+  const reps=[];
+  for(const chunk0 of text.split('=')){
+    let cur='';
+    for(let ln of chunk0.split(/\r?\n/)){
+      ln=ln.replace(/\s+/g,' ').trim();
+      if(!ln)continue;
+      if(/^(Title:|URL Source:|Markdown Content:|OpenURL:|Content:)/.test(ln))continue;
+      if(/^(METAR|SPECI|TAF)\s+[A-Z]{4}\b/.test(ln)){
+        if(cur)reps.push(cur);
+        cur=ln;
+      }else if(cur){
+        cur+=' '+ln;   // TAF 续行（BECMG/TEMPO 等）并入当前报告
+      }
+    }
+    if(cur)reps.push(cur);
+  }
+  return reps.filter(s=>s.length>10);
+}
+function repStation(s){
+  const t=s.split(' ');
+  if(/^[A-Z]{4}$/.test(t[0]))return t[0];
+  if((t[0]==='METAR'||t[0]==='SPECI'||t[0]==='TAF')&&/^[A-Z]{4}$/.test(t[1]||''))return t[1];
+  return '';
+}
+
+function readCache(key){try{const s=localStorage.getItem(key);return s?JSON.parse(s):null}catch(e){return null}}
+function writeCache(key,text){try{localStorage.setItem(key,JSON.stringify({time:Date.now(),text:text}))}catch(e){}}
+function agoText(t){const m=Math.round((Date.now()-t)/60000);if(m<1)return'刚刚';if(m<60)return m+' 分钟前';const h=Math.floor(m/60);return h+' 小时 '+(m%60)+' 分钟前'}
+
+function renderFromText(text,ids,staleHtml){
+  const reps=splitReports(text);
+  const mReps=reps.filter(s=>/^(METAR|SPECI)\b/.test(s));
+  const tReps=reps.filter(s=>/^TAF\b/.test(s));
+  let html=staleHtml||'';
+  for(const id of ids){
+    const metar=mReps.find(s=>repStation(s)===id)||'';
+    const taf=tReps.find(s=>repStation(s)===id)||'';
+    if(metar)html+=renderMetar(metar,id);
+    else html+=`<div class="apt"><h2>${id}</h2><div class="zh">暂无该机场实况数据（可能站点无 METAR 发布）。</div></div>`;
+    if(taf)html+=renderTaf(taf,id);
+    else html+=`<div class="apt"><h2>${id}</h2><div class="zh">暂无该机场 TAF 预报。</div></div>`;
+  }
+  html+='<div class="hint">色标为通用参考分级（VFR 绿 / MVFR 蓝 / IFR 红 / LIFR 紫），不是公司或机型最低标准判断。飞行实施以 ATIS、签派和 EFB 资料为准。</div>';
+  document.getElementById('out').innerHTML=html;
+}
+
+async function load(force){
+  const ids=document.getElementById('ids').value.toUpperCase().split(/[,，\s]+/).filter(x=>/^[A-Z]{4}$/.test(x)).slice(0,6);
+  const out=document.getElementById('out');
+  const status=document.getElementById('status');
+  if(!ids.length){out.innerHTML='<div class="err">请输入至少一个 4 位 ICAO 代码。</div>';return}
+  const key='wx_cache_'+ids.join(',');
+  const cached=readCache(key);
+  if(!force&&cached&&Date.now()-cached.time<25*60*1000){
+    status.textContent=`使用本地缓存（${agoText(cached.time)}获取），未发请求——避免代理限流`;
+    renderFromText(cached.text,ids,null);
+    return;
+  }
+  status.textContent='正在获取数据…';
+  out.innerHTML='<div class="loading">⏳ 正在拉取 METAR / TAF …（如遇限流会自动重试，最多等半分钟左右）</div>';
+  const url=`https://aviationweather.gov/api/data/metar?ids=${ids.join(',')}&format=raw&taf=true`;
+  let text='',lastErr='';
+  try{ text=await fetchRaw(url); }catch(e){ lastErr=String(e.message||e); }
+  if(text){
+    writeCache(key,text);
+    status.textContent=`查询完成 ${new Date().toISOString().slice(11,16)}Z（已缓存，25 分钟内重复查询不再发请求）`;
+    renderFromText(text,ids,null);
+  }else if(cached){
+    status.textContent='自动获取失败，显示缓存数据';
+    renderFromText(cached.text,ids,`<div class="err" style="margin:10px 0">⚠ 自动获取失败（${esc(lastErr)||'无数据'}），下面显示的是 <b>${agoText(cached.time)}</b> 的缓存数据——<b>非实时</b>，使用前务必核对 ATIS / EFB！可过几分钟点「强制刷新」重试。</div>`);
+  }else{
+    status.textContent='获取失败';
+    out.innerHTML=`<div class="err">❌ 自动获取失败（${esc(lastErr)}）。可能是断网或代理限流——请过几分钟点「强制刷新」重试，或展开「手动粘贴解码」，从 EFB/ATIS 复制原文粘贴解码（离线可用）。</div>`;
+  }
+}
+
+function splitPasted(text){
+  const blocks=[];let cur='';
+  for(const ln of text.split(/\r?\n/)){
+    const t=ln.trim();
+    if(!t)continue;
+    if(/^(METAR|SPECI|TAF)\b/.test(t)&&cur.trim()){blocks.push(cur.trim());cur=''}
+    cur+=(cur?' ':'')+t;
+    if(t.endsWith('=')){blocks.push(cur.replace(/=\s*$/,'').trim());cur=''}
+  }
+  if(cur.trim())blocks.push(cur.trim());
+  return blocks.filter(b=>b.length>10);
+}
+function decodePaste(){
+  const text=document.getElementById('pasteRaw').value;
+  const out=document.getElementById('pasteOut');
+  const blocks=splitPasted(text);
+  if(!blocks.length){out.innerHTML='<div class="err">没有检测到可解码的内容，请粘贴 METAR 或 TAF 原文（可含多段）。</div>';return}
+  out.innerHTML='<div class="hint" style="margin-top:10px">解码结果（手动粘贴内容，注意核对时效）：</div>'+blocks.map(b=>renderBlock(b)).join('');
+}
+load();
+</script>
+</body>
+</html>
