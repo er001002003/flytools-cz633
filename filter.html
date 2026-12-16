@@ -1,0 +1,427 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b5cab">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOTAM 航线筛选器</title>
+<style>
+  :root{--acc:#0b5cab;--line:#d7dee8;--bg:#f2f5f9;--warn:#b3261e;--ok:#1b7f3b}
+  *{box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","Segoe UI",sans-serif;background:var(--bg);color:#1a2433;margin:0;padding:20px}
+  .wrap{max-width:1000px;margin:0 auto}
+  h1{font-size:20px;color:var(--acc);margin:0 0 4px}
+  .sub{font-size:12.5px;color:#5a6b80;margin-bottom:16px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 22px;margin-bottom:16px}
+  label{font-size:13px;font-weight:bold;display:block;margin:10px 0 4px}
+  input[type=text],input[type=datetime-local],textarea{width:100%;padding:8px 10px;border:1px solid #b8c4d4;border-radius:6px;font-size:13px;font-family:inherit}
+  textarea{min-height:220px;font-family:Consolas,"Courier New",monospace;font-size:12.5px}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .row>div{flex:1;min-width:200px}
+  button{background:var(--acc);color:#fff;border:none;border-radius:6px;padding:9px 20px;font-size:14px;cursor:pointer;margin:6px 6px 0 0}
+  button.ghost{background:#fff;color:var(--acc);border:1px solid var(--acc)}
+  button:hover{opacity:.88}
+  .stat{font-size:13px;margin:10px 0}
+  .notam{border:1px solid var(--line);border-left:5px solid var(--acc);border-radius:6px;padding:10px 14px;margin:10px 0;background:#fbfcfe}
+  .notam.hit{border-left-color:var(--warn)}
+  .notam .id{font-weight:bold;font-size:14px}
+  .notam .tags{margin:4px 0}
+  .tag{display:inline-block;font-size:11px;border-radius:4px;padding:1px 8px;margin-right:5px;background:#e8eef6;color:#333}
+  .tag.rwy{background:#fdecea;color:var(--warn);font-weight:bold}
+  .tag.nav{background:#fff4e0;color:#9a6700}
+  .tag.air{background:#ede7f6;color:#5e35b1}
+  .tag.aps{background:#e6f4ea;color:var(--ok)}
+  .notam pre{white-space:pre-wrap;word-break:break-word;font-size:12.5px;margin:6px 0 0;font-family:Consolas,monospace;color:#333}
+  .notam .meta{font-size:12px;color:#5a6b80;margin-top:4px}
+  .hint{font-size:12px;color:#7a8698;margin-top:6px}
+  #results .none{color:#7a8698;font-size:13px;padding:10px 0}
+  .actionbox{background:#eef7ee;border:1px solid #bfe0bf;border-radius:8px;padding:12px 16px;margin-bottom:14px;font-size:13px}
+  .actionbox ul{margin:6px 0 0;padding-left:20px}
+  .actionbox li{margin:4px 0}
+  .interp{font-size:13px;margin-top:8px;color:#0b5cab}
+  .act{font-size:12.5px;color:#1b5e20;background:#f3faf4;border-left:3px solid #1b7f3b;border-radius:4px;padding:6px 10px;margin-top:6px}
+  .abbr{border-bottom:1px dotted var(--acc);cursor:help;color:#0b5cab}
+  .dictbox{background:#f3f7fd;border:1px solid #c9d8ef;border-radius:8px;padding:12px 16px;margin-bottom:14px;font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>NOTAM 航线筛选器（本地离线）</h1>
+  <div class="sub">粘贴 EFB/签派里的 NOTAM 原文 → 自动按机场与时间窗筛选、分类、给出影响提示。所有处理都在本机浏览器完成，不联网。</div>
+
+  <div class="card">
+    <label>① 关注机场（ICAO，逗号分隔；建议含起飞、目的、备降场，可加 FIR 代码）</label>
+    <input type="text" id="airports" value="ZGGG, HKJK">
+    <div class="row">
+      <div><label>② 时间窗开始（UTC）</label><input type="datetime-local" id="t1"></div>
+      <div><label>③ 时间窗结束（UTC）</label><input type="datetime-local" id="t2"></div>
+    </div>
+    <label>④ NOTAM 原文（整段粘贴，每条以 A0001/26 或 C1234/26 这类编号开头即可）</label>
+    <textarea id="raw" oninput="IS_DEMO=false" placeholder="A1234/26 NOTAMN&#10;Q) HKNA/QRXXC/IV/BO/A/000/999/0058S03655E005&#10;A) HKJK&#10;B) 2612170200 C) 2612200600&#10;E) RWY 06/24 CLSD ..."></textarea>
+    <div class="hint">拿不到文本？把 EFB 截图发助手帮你转成文本再粘进来。</div>
+    <button onclick="run()">筛选</button>
+    <button class="ghost" onclick="loadDemo()">载入示例</button>
+    <button class="ghost" onclick="clearAll()">清空</button>
+    <button class="ghost" onclick="copyResults()">复制筛选结果</button>
+  </div>
+
+  <div class="card">
+    <div id="demoBanner" style="display:none;background:#fdecea;color:#b3261e;border:1px solid #f0b6b1;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13.5px;font-weight:bold">⚠ 当前为「载入示例」的虚构演示数据（如 A7820/26），仅用于测试工具功能，不是真实通告，严禁用于飞行决策！点「筛选」处理你自己粘贴的数据后此横幅自动消失。</div>
+    <div class="stat" id="stat">尚未筛选。</div>
+    <div id="results"></div>
+  </div>
+</div>
+
+<script>
+function pad(n){return String(n).padStart(2,'0')}
+function fmtUTC(d){return d.toISOString().slice(0,10)+' '+pad(d.getUTCHours())+pad(d.getUTCMinutes())+'Z'}
+// 默认时间窗：现在 到 +36 小时
+(function(){
+  const now=new Date(), end=new Date(now.getTime()+36*3600e3);
+  const f=d=>d.toISOString().slice(0,16);
+  document.getElementById('t1').value=f(now);
+  document.getElementById('t2').value=f(end);
+})();
+
+const CATS=[
+  {re:/\bRWY\s?\d{2}[LCR]?\b/i, cls:'rwy', name:'跑道'},
+  {re:/\bTWY\b|\bTAXIWAY\b/i, cls:'rwy', name:'滑行道'},
+  {re:/CLSD|CLOSED|CLOSING|WIP\b/i, cls:'rwy', name:'关闭/施工'},
+  {re:/U\/S\b|UNSVC|OUT OF SERVICE/i, cls:'nav', name:'设施不可用'},
+  {re:/ILS|VORDME|\bVOR\b|\bDME\b|\bNDB\b|LOC\b|GP\b/i, cls:'nav', name:'导航'},
+  {re:/LIGHT|LDG LIGHT|TDZ|RCLS|CLNS/i, cls:'nav', name:'灯光'},
+  {re:/OBST|CRANE|TOWER\s/i, cls:'aps', name:'障碍物'},
+  {re:/DANGER|PROHIB|RESTRICTED|\bTRA\b|UAS|DRONE/i, cls:'air', name:'空域活动'},
+];
+
+// 解读规则：命中模式 → 中文解读 + 行动建议
+const RULES=[
+  {re:/\bRWY\s*\d{2}[LCR]?\b[\s\S]{0,100}?\b(CLSD|CLOSED|CLOSING|WIP)\b/i,
+   zh:'跑道关闭或正在施工',
+   act:'核对关闭时段是否与到场/离场时间冲突；确认实际使用跑道和替代进离场程序；提前与签派/ATC确认最新状态'},
+  {re:/(TWY|TAXIWAY)\b[\s\S]{0,100}?\b(CLSD|CLOSED)\b/i,
+   zh:'滑行道关闭',
+   act:'预设替代滑行路线，参考机场滑行图；注意施工区限速和警示标志'},
+  {re:/(ILS|LOC|GS)\b[\s\S]{0,80}?(U\/S|UNSVC|OUT OF SERVICE)/i,
+   zh:'仪表着陆系统（ILS）不可用',
+   act:'准备替代进近方式（VOR/DME、目视）；确认天气最低标准是否变化；简令时向机组说明'},
+  {re:/(VOR|DME|NDB)\b[\s\S]{0,80}?(U\/S|UNSVC|OUT OF SERVICE)/i,
+   zh:'导航设施不可用',
+   act:'核对依赖该台的程序是否仍可用，考虑替代程序或雷达引导'},
+  {re:/LIGHT(ING)?[\s\S]{0,80}?(U\/S|UNSVC|CLSD|OUT OF SERVICE)/i,
+   zh:'灯光系统部分或全部不可用',
+   act:'评估夜航/低能见度运行限制；确认起降所需灯光（边灯、中心线灯、进近灯）是否可用'},
+  {re:/LIGHT\s+INTENSITY|INTENSITY\s+ADJUSTMENT/i,
+   zh:'跑道灯光强度调整（可能变暗）',
+   act:'夜航时灯光视觉参考变弱，拉平和滑行多留裕度；可与塔台确认当前灯光状态'},
+  {re:/TOWING/i,
+   zh:'该区域运行需要拖车（通常因道面原因）',
+   act:'提前通知机坪/签派安排拖车；预留过站时间；确认具体机位号'},
+  {re:/PAVEMENT\s+FAILURE|LOOSE\s+SFC|DAMAGED\s+PAVEMENT/i,
+   zh:'机位/地面道面破损或松动',
+   act:'避免使用受影响机位；如被分配，严格按通告执行关车和拖车程序'},
+  {re:/(CRANE|OBST|TOWER|STACK CHIMNEY)/i,
+   zh:'障碍物信息',
+   act:'评估对进离场航径和高度限制的影响；注意相关扇区最低高度'},
+  {re:/RAIM/i,
+   zh:'RAIM（GNSS 完好性监测）可用性说明',
+   act:'按通告内容确认可用性；影响 RNP/GNSS 进近的使用决策'},
+  {re:/(SNOW|ICE|SLIPPERY|CONTAMINATION|STANDING WATER)/i,
+   zh:'跑道道面污染',
+   act:'关注跑道状况报告（ROCF/刹车效应），重新评估起降性能'},
+  {re:/(FUEL|AVGAS|JET A1?)[\s\S]{0,80}?(U\/S|UNSVC|SHORTAGE)/i,
+   zh:'航油供应问题',
+   act:'核实油料可用性，必要时调整航油携带量或备降安排'},
+];
+function interpret(n){
+  const txt=(n.e||'')+' '+(n.q||'')+' '+(n.rest||'');
+  const out=[];
+  for(const r of RULES) if(r.re.test(txt)) out.push(r);
+  if(!out.length) out.push({zh:'通用通告（未匹配特定模式）', act:'人工阅读 E) 段原文，判断与本次航班的相关性'});
+  return out;
+}
+
+// ===== NOTAM 常见缩写词典（与「NOTAM缩写查询器」同源，220 条） =====
+const ENTRIES=[
+// 通告类型
+['NOTAMN','新通告','类型'],['NOTAMR','替代通告','类型'],['NOTAMC','取消通告','类型'],['NOTAM','通告','类型'],
+['SNOWTAM','雪/道面污染专项报告','类型'],['ASHTAM','火山灰通告','类型'],['NIL','无（该条无内容）','类型'],['CNL','已取消','类型'],
+['REPLACES','替代（此前通告）','类型'],['CANCELS','取消（此前通告）','类型'],
+// 状态
+['U/S','不可用','状态'],['UNSVC','不可用','状态'],['OUT OF SERVICE','停用/不可用','状态'],
+['CLSD','关闭','状态'],['CLOSED','关闭','状态'],['CLOSING','正在关闭','状态'],['WIP','施工','状态'],
+['DLA','延迟','状态'],['EST','预计','状态'],['PERM','永久','状态'],
+['PPR','需事先许可','状态'],['COORD','需协调','状态'],['H24','24 小时（连续运行）','状态'],
+['REQ','需要','状态'],['AVBL','可用','状态'],['UNAVBL','不可用','状态'],
+['ACT','已生效/活跃','状态'],['SUSP','暂停','状态'],['SUSPENDED','暂停','状态'],['RESUMED','已恢复','状态'],
+['TEMP','临时','状态'],['TMP','临时','状态'],['INTERMITTENT','间歇性','状态'],['DAILY','每日','状态'],
+['MOD','修改','状态'],['AMD','修订','状态'],['UPD','更新','状态'],['AUTH','授权','状态'],
+// 机场与跑道
+['AD','机场','机场与跑道'],['AERODROME','机场','机场与跑道'],['ARP','机场基准点','机场与跑道'],
+['ALTN','备降场','机场与跑道'],['DEST','目的地机场','机场与跑道'],
+['RWY','跑道','机场与跑道'],['TWY','滑行道','机场与跑道'],['TAXIWAY','滑行道','机场与跑道'],
+['APRON','机坪','机场与跑道'],['STAND','机位','机场与跑道'],['BAY','机位','机场与跑道'],
+['TDZ','接地带','机场与跑道'],['THR','跑道入口','机场与跑道'],['DISPLACED THR','跑道入口内搬','机场与跑道'],
+['LDG','着陆','机场与跑道'],['STOPWAY','停止道','机场与跑道'],['CLEARWAY','净空道','机场与跑道'],
+['TORA','可用起飞滑跑距离','机场与跑道'],['TODA','可用起飞距离','机场与跑道'],['ASDA','可用加速停止距离','机场与跑道'],['LDA','可用着陆距离','机场与跑道'],
+['RESA','跑道端安全区','机场与跑道'],['EMAS','跑道端拦阻系统','机场与跑道'],['PCN','道面承载力等级','机场与跑道'],
+['HOT SPOT','跑道热点（侵入风险点）','机场与跑道'],['RWY END','跑道端','机场与跑道'],['TWY END','滑行道端','机场与跑道'],
+['INT','交叉口','机场与跑道'],['SEG','段','机场与跑道'],['PSN','位置','机场与跑道'],
+['ELEV','标高/高程','机场与跑道'],['AMSL','平均海拔以上','机场与跑道'],['HOLDING POINT','等待位置','机场与跑道'],
+['HOLDING BAY','等待坪','机场与跑道'],['RWY TURNPAD','跑道掉头坪','机场与跑道'],['RAPID EXIT','快速脱离道','机场与跑道'],
+['FIFO','机位先占先用','机场与跑道'],['MARKINGS','道面标志','机场与跑道'],['SIGNS','标志牌','机场与跑道'],
+['LIGHTS','灯光','机场与跑道'],['SERVICE RD','服务道路','机场与跑道'],['PERIMETER FENCE','周界围栏','机场与跑道'],
+// 灯光
+['TLO','跑道入口灯','灯光'],['HIRL','精密进近跑道边灯（高强度）','灯光'],['MIRL','中等强度跑道边灯','灯光'],
+['RCLS','跑道边灯','灯光'],['CLNS','跑道中心线灯','灯光'],['REIL','跑道入口识别灯','灯光'],
+['LGTD','设有灯光','灯光'],['PAPI','精密进近航道指示器','灯光'],
+['MALSR','中等强度进近灯系统','灯光'],['ALSF','序列闪光灯进近灯光系统','灯光'],['SOLS','全向简易进近灯系统','灯光'],
+['SIL','简易进近灯光系统','灯光'],['TWY LGT','滑行道灯','灯光'],['APRON LGT','机坪灯','灯光'],['OBSTR LTG','障碍灯','灯光'],
+// 导航通信
+['ILS','仪表着陆系统','导航通信'],['CAT I','I 类精密进近','导航通信'],['CAT II','II 类精密进近运行','导航通信'],['CAT III','III 类精密进近运行','导航通信'],
+['APV','带垂直引导的进近','导航通信'],['LOC','航向信标','导航通信'],['LLZ','着陆信标','导航通信'],['GS','下滑信标','导航通信'],['GP','下滑信标','导航通信'],
+['GLIDESLOPE','下滑道','导航通信'],['VOR','全向信标','导航通信'],['VORTAC','VOR/DME 组合台','导航通信'],['TACAN','战术空中导航','导航通信'],
+['DVOR','多普勒 VOR','导航通信'],['DME','测距仪','导航通信'],['NDB','无方向信标','导航通信'],
+['RAIM','GNSS 完好性监测','导航通信'],['RNAV','区域导航','导航通信'],['RNP','所需导航性能','导航通信'],
+['RVSM','缩小垂直间隔','导航通信'],['GNSS','全球卫星导航','导航通信'],['GBAS','卫星着陆系统','导航通信'],
+['SID','标准仪表离场','导航通信'],['STAR','标准终端进场程序','导航通信'],['CRS','航迹/径向线','导航通信'],['MAGVAR','磁差','导航通信'],
+['FIS','飞行情报服务','导航通信'],['FREQ','频率','导航通信'],['VHF','甚高频通信','导航通信'],['HF','高频通信','导航通信'],
+// 空域
+['FIR','飞行情报区','空域'],['UIR','情报区（高空）','空域'],['TMA','终端管制区','空域'],['CTR','管制地带','空域'],
+['ATZ','机场交通地带','空域'],['CTA','管制区','空域'],
+['ATS','航空服务（通播等）','空域'],['ATC','空中交通管制','空域'],['ATIS','终端自动通播（自动天气）','空域'],['D-ATIS','数据链自动通播','空域'],['ACC','区域管制中心','空域'],
+['TFR','临时限制区','空域'],['DANGER','危险区','空域'],['PROHIB','禁区','空域'],['RESTRICTED','限制区','空域'],['MOA','军事训练空域','空域'],
+['UAS','无人机','空域'],['DRONE','无人机','空域'],['SUAS','小型无人机系统','空域'],['ADS-B','广播式自动相关监视','空域'],
+['ATS RTE','航路','空域'],['AWY','航路（Airway）','空域'],
+// 程序与最低标准
+['APCH','进近','程序与最低标准'],['APP','进近','程序与最低标准'],['MISSED APPROACH','复飞','程序与最低标准'],['GO-AROUND','复飞','程序与最低标准'],
+['DA','决断高度/高','程序与最低标准'],['MDH','最低下降高度/高','程序与最低标准'],['OCA','运行超障高度','程序与最低标准'],['MINIMA','最低标准','程序与最低标准'],
+['CIRCLING','目视盘旋','程序与最低标准'],['VFR','目视飞行规则','程序与最低标准'],['IFR','仪表飞行规则','程序与最低标准'],
+['MORA','最低偏航高度','程序与最低标准'],['MEA','最低航路高度','程序与最低标准'],['FAF','最后进近定位点','程序与最低标准'],['FAP','最后进近点','程序与最低标准'],
+['LVP','低能见度程序','程序与最低标准'],['LVTO','低能见度起飞','程序与最低标准'],
+['TAXI','滑行','程序与最低标准'],['PUSHBACK','推出','程序与最低标准'],
+// 障碍物与净空
+['OBST','障碍物','障碍物与净空'],['OBSTR','障碍物（异体写法）','障碍物与净空'],['CRANE','起重机','障碍物与净空'],['TOWER','塔/构筑物','障碍物与净空'],
+['ANTENNA','天线','障碍物与净空'],['CHIMNEY','烟囱','障碍物与净空'],['WIRE','线缆','障碍物与净空'],
+['BIRD','鸟类活动','障碍物与净空'],['WILDLIFE','野生动物活动','障碍物与净空'],
+// 天气与道面
+['SNOW','雪','天气与道面'],['ICE','冰','天气与道面'],['ICING','结冰','天气与道面'],['SLIPPERY','湿滑','天气与道面'],['WET','潮湿','天气与道面'],
+['CONTAMINATION','污染','天气与道面'],['CONTAM','污染（缩写）','天气与道面'],['STANDING WATER','积水','天气与道面'],['LOOSE SFC','松散道面','天气与道面'],
+['DAMAGED PAVEMENT','道面破损','天气与道面'],['PAVEMENT','道面','天气与道面'],['SFC','道面/表面','天气与道面'],['VIS','能见度','天气与道面'],
+['RVR','跑道视程','天气与道面'],['SAND','沙','天气与道面'],['DUST','沙尘','天气与道面'],
+// 燃油与地面保障
+['FUEL','航油','燃油与地面保障'],['JET A1','航空煤油 Jet A-1','燃油与地面保障'],['AVGAS','航空汽油','燃油与地面保障'],
+['ARFF','飞机消防救援','燃油与地面保障'],['RFFS','航空器救援与消防服务','燃油与地面保障'],['GSE','地面保障设备','燃油与地面保障'],
+['FOD','外来物（碎石工具等）','燃油与地面保障'],['DEIC','除冰','燃油与地面保障'],['ANTI-ICE','防冰','燃油与地面保障'],
+['GPU','地面电源','燃油与地面保障'],['GROUND HANDLING','地面勤务代理','燃油与地面保障'],
+// 其他
+['MH','平均海平面','其他'],['BLW','低于','其他'],['ABV','高于','其他'],['ACFT','航空器','其他'],
+['UTC','协调世界时','其他'],['DST','夏令时','其他'],['TBN','详情待定','其他'],
+['NM','海里','其他'],['FT','英尺','其他'],['DMS','度分秒','其他'],['COORDS','坐标','其他'],['LAT','纬度','其他'],['LON','经度','其他'],
+['AIP','航空情报汇编','其他'],['AMDT','修订本','其他'],['AIRAC','航空情报统一循环','其他'],['SUP','AIP 补充资料','其他'],['AIS','航空情报服务','其他']
+];
+const DICT=Object.fromEntries(ENTRIES.map(e=>[e[0],e[1]]));
+const DICT_RE=new RegExp('(?<![A-Za-z0-9])('+Object.keys(DICT).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(?![A-Za-z0-9])','gi');
+function annotate(s){
+  return esc(s).replace(DICT_RE,m=>`<span class="abbr" title="${DICT[m.toUpperCase()]}">${m}</span>`);
+}
+function collectAbbrs(text){
+  const out=new Map();
+  for(const m of text.match(DICT_RE)||[]) out.set(m.toUpperCase(),DICT[m.toUpperCase()]);
+  return out;
+}
+
+function parseDatetime(tok){
+  // 支持 YYMMDD / YYMMDDHHMM / YYYYMMDD / YYYYMMDDHHMM（EFB 显示格式用 12 位）
+  if(/^\d{6}$/.test(tok)){ const y=2000+ +tok.slice(0,2), m=+tok.slice(2,4)-1, d=+tok.slice(4,6); return new Date(Date.UTC(y,m,d)); }
+  if(/^\d{10}$/.test(tok)){ const y=2000+ +tok.slice(0,2), m=+tok.slice(2,4)-1, d=+tok.slice(4,6), hh=+tok.slice(6,8), mm=+tok.slice(8,10); return new Date(Date.UTC(y,m,d,hh,mm)); }
+  if(/^\d{8}$/.test(tok)){ const y=+tok.slice(0,4), m=+tok.slice(4,6)-1, d=+tok.slice(6,8); return new Date(Date.UTC(y,m,d)); }
+  if(/^\d{12}$/.test(tok)){ const y=+tok.slice(0,4), m=+tok.slice(4,6)-1, d=+tok.slice(6,8), hh=+tok.slice(8,10), mm=+tok.slice(10,12); return new Date(Date.UTC(y,m,d,hh,mm)); }
+  return null;
+}
+
+function parseNotams(raw){
+  const lines=raw.split(/\r?\n/);
+  const items=[]; let cur=null;
+  const finalize=c=>{ if(!c.e.trim()) c.e=c.body; return c; };
+  for(const ln of lines){
+    const m=ln.match(/^\s*([A-Z])(\d{4,5}\/\d{2})\s*(NOTAM[A-Z]?)?\s*(.*)$/);
+    if(m){ if(cur)items.push(finalize(cur)); cur={id:m[1]+m[2], type:m[3]||'', rest:m[4]||'', q:'', a:'', b:'', c:'', e:'', body:''}; continue; }
+    if(!cur)continue;
+    const t=ln.trim();
+    if(/^Q\)/i.test(t)) cur.q+=t+' ';
+    else if(/^A\)/i.test(t)) cur.a+=t.slice(2)+' ';
+    else if(/^B\)/i.test(t)) cur.b+=t.slice(2)+' ';
+    else if(/^C\)/i.test(t)) cur.c+=t.slice(2)+' ';
+    else if(/^E\)/i.test(t)) cur.e+=t.slice(2)+' ';
+    else if(t){ cur.body+=t+' '; if(cur.e) cur.e+=' '+t; }
+  }
+  if(cur)items.push(finalize(cur));
+  return items;
+}
+
+function validity(n){
+  let from=null,to=null;
+  let perm=/PERM|ZZZZ/i.test((n.c||'')+' '+(n.rest||''));
+  // EFB 显示格式：标题行内含时间范围，如 202611300917-202701311500 或 201701010000-PERM
+  const range=(n.rest||'').match(/\b(\d{8}|\d{12})\s*[-–~]\s*(\d{8}|\d{12}|PERM)\b/i);
+  if(range){
+    from=parseDatetime(range[1]);
+    if(/^perm$/i.test(range[2])) perm=true; else to=parseDatetime(range[2]);
+  }
+  if(!from){
+    // 原始 ICAO 格式：从 B)/C) 行提取时间
+    const txt=(n.b+' '+n.c+' '+n.q);
+    const toks=txt.match(/\b\d{6,10}\b/g)||[];
+    const dt=toks.map(parseDatetime).filter(Boolean);
+    if(dt.length>=2){from=dt[0];to=dt[1];}
+    else if(dt.length===1){from=dt[0];}
+  }
+  return {from,to,perm};
+}
+
+function matchAirports(n, list){
+  const hay=(n.a+' '+n.e+' '+n.q+' '+(n.rest||'')).toUpperCase();
+  return list.filter(ic=>hay.includes(ic));
+}
+
+function timeOverlap(n, t1, t2, res){
+  const v=validity(n);
+  if(!v.from) return {ok:true, why:'时间不明（默认保留）'};
+  if(v.perm||!v.to) return {ok:true, why:'长期有效'};
+  const ok = v.from<=t2 && v.to>=t1;
+  return {ok, why: ok?'':`生效期 ${fmtUTC(v.from)} ~ ${fmtUTC(v.to)} 不在时间窗内`};
+}
+
+let IS_DEMO=false;
+function run(){
+  document.getElementById('demoBanner').style.display=IS_DEMO?'block':'none';
+  const list=document.getElementById('airports').value.toUpperCase().split(/[,，\s]+/).filter(Boolean);
+  const t1=new Date(document.getElementById('t1').value+'Z');
+  const t2=new Date(document.getElementById('t2').value+'Z');
+  const raw=document.getElementById('raw').value;
+  const items=parseNotams(raw);
+  const hits=[], misses=[];
+  for(const n of items){
+    const matched=matchAirports(n,list);
+    const tw=timeOverlap(n,t1,t2);
+    if(matched.length && tw.ok) hits.push({n,matched});
+    else misses.push({n,matched,tw});
+  }
+  const res=document.getElementById('results');
+  document.getElementById('stat').textContent=
+    `共解析 ${items.length} 条 NOTAM，命中 ${hits.length} 条，未命中 ${misses.length} 条。（时间窗 ${fmtUTC(t1)} ~ ${fmtUTC(t2)}）`;
+  let html='';
+  if(!items.length) html='<div class="none">没有解析到任何 NOTAM，请检查粘贴内容。</div>';
+  // 命中通告的行动清单汇总
+  if(hits.length){
+    html+='<div class="actionbox"><b>📋 行动清单（按命中通告汇总）：</b><ul>';
+    const seen=new Set();
+    for(const {n} of hits){
+      for(const it of interpret(n)){
+        const line=esc(it.zh)+'：'+esc(it.act);
+        if(!seen.has(line)){seen.add(line); html+='<li>'+line+'</li>';}
+      }
+    }
+    html+='</ul><div class="hint">建议逐条与签派/机坪确认；本清单由规则自动生成，仅供参考，以官方资料为准。</div></div>';
+  }
+  // 缩写词典对照
+  const allText=items.map(n=>[n.q,n.a,n.b,n.c,n.e,n.rest,n.body].join(' ')).join(' ');
+  const abbrs=collectAbbrs(allText);
+  if(abbrs.size){
+    html+='<div class="dictbox"><b>📖 缩写对照（本次输入中出现）：</b><br>'+
+      [...abbrs].map(([k,v])=>`${esc(k)} = ${esc(v)}`).join('；')+
+      '<div class="hint">原文中的蓝色虚线词，鼠标悬停可查看中文含义。</div></div>';
+  }
+  for(const {n,matched} of hits){
+    const cats=CATS.filter(c=>c.re.test(n.e+' '+n.q));
+    const v=validity(n);
+    const interp=interpret(n);
+    html+=`<div class="notam hit">
+      <div class="id">${n.id} ${n.type}</div>
+      <div class="tags"><span class="tag aps">命中：${matched.join(', ')}</span>`+
+        cats.map(c=>`<span class="tag ${c.cls}">${c.name}</span>`).join('')+`</div>
+      <div class="meta">位置：${n.a.trim()||(n.rest||'').trim().split(/\s+/)[0]||'?'} ｜ 生效：${v.from?fmtUTC(v.from):'?'} ~ ${v.to?fmtUTC(v.to):(v.perm?'永久':'?')}</div>
+      <pre>${annotate(n.e.trim())}</pre>
+      <div class="interp"><b>中文解读：</b>${interp.map(i=>esc(i.zh)).join('；')}</div>
+      <div class="act"><b>建议行动：</b><br>${interp.map(i=>'• '+esc(i.act)).join('<br>')}</div>
+      ${n.q.trim()?`<div class="meta">Q线：${esc(n.q.trim())}</div>`:`<div class="meta">标题行：${esc(n.rest.trim())}</div>`}
+    </div>`;
+  }
+  if(misses.length){
+    html+=`<details style="margin-top:12px"><summary style="cursor:pointer;font-size:13px;color:#5a6b80">查看未命中的 ${misses.length} 条</summary>`;
+    for(const {n,matched,tw} of misses){
+      html+=`<div class="notam"><div class="id">${n.id} ${n.type}</div>
+        <div class="meta">${matched.length?'机场命中但时间不符：'+tw.why:'未包含关注机场'} ｜ ${esc(n.e.trim().slice(0,120))}</div></div>`;
+    }
+    html+='</details>';
+  }
+  res.innerHTML=html;
+}
+
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+function clearAll(){
+  IS_DEMO=false;
+  document.getElementById('raw').value='';
+  document.getElementById('results').innerHTML='';
+  document.getElementById('stat').textContent='尚未筛选。';
+  document.getElementById('demoBanner').style.display='none';
+  document.getElementById('raw').focus();
+}
+
+function copyResults(){
+  const txt=document.getElementById('results').innerText;
+  navigator.clipboard.writeText(txt).then(()=>alert('已复制筛选结果'));
+}
+
+function loadDemo(){
+  IS_DEMO=true;
+  document.getElementById('airports').value='ZGGG, HKJK';
+  document.getElementById('raw').value=
+`A7812/26 NOTAMN
+Q) HKNA/QFAC/I/X/-/A/000/999/0058S03655E005
+A) HKJK
+B) 2612170200 C) 2612200600
+E) RWY 06/24 CLSD DUE MAINT WIP. AD CLOSE SPECTACLES.
+
+A7815/26 NOTAMN
+Q) HKNA/QOBCE/IV/M/A/000/999/0059S03656E005
+A) HKJK
+B) 2612160800 C) PERM
+E) CRANE ERECTED 1200FT AMSL 2NM NE THR RWY 06, LDG RWY 24.
+
+A7820/26 NOTAMR A7801/26
+Q) HKNA/QXXXI/IV/NBO/A/000/999/0058S03655E005
+A) HKJK
+B) 2612161200 C) 2612311600
+E) ILS RWY 24 U/S DUE MAINT. EXPECT VISUAL APPROACH.
+
+A7790/26 NOTAMN
+Q) ZYSH/QPCS/IV/NBO/A/000/999/4356N12523E005
+A) ZYSS
+B) 2612170000 C) 2612180000
+E) GS U/S.
+
+C7901/26 NOTAMC C7890/26
+Q) HKNA/QOBCE/IV/M/A/000/999/0059S03656E005
+A) HKJK
+B) 2612151200 C) 2612151200
+E) CRANE ERECTED 2NM NE THR RWY 06 CANCELLED.
+
+A0293/26   HKJK  202611300917-202701311500 EST  (√)
+
+ACFT OPR ON RWY 06/24 TO EXPECT DLA IN LIGHT INTENSITY
+ADJUSTMENTS.
+
+R0199/17   HKJK  201701010000-PERM  (√)
+
+(THIS NOTAM IS SPECIAL FOR CHINA SOUTHERN AIRLINES)
+THIS AIRPORT'S RAIM PREDICTION IS ALWAYS UNDER MONITORING.`;
+  run();
+}
+</script>
+</body>
+</html>
