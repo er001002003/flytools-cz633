@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>飞行工具箱</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="飞行工具箱">
+<meta name="theme-color" content="#0b5cab">
+<style>
+  :root{--ink:#1a2433;--acc:#0b5cab;--line:#d7dee8;--bg:#f5f7fa;--ok:#1b7f3b}
+  *{box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","Segoe UI",sans-serif;color:var(--ink);background:var(--bg);margin:0;padding:20px;line-height:1.5}
+  .wrap{max-width:860px;margin:0 auto}
+  h1{font-size:24px;color:var(--acc);margin:8px 0 2px}
+  .sub{color:#5a6b80;font-size:13px;margin-bottom:18px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+  a.card{display:block;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;text-decoration:none;color:var(--ink)}
+  a.card:hover{box-shadow:0 4px 14px rgba(11,92,171,.15)}
+  .card .ico{font-size:26px}
+  .card h2{font-size:16px;margin:6px 0 4px;color:var(--acc)}
+  .card p{font-size:12.5px;color:#5a6b80;margin:0}
+  .tag{display:inline-block;font-size:11px;border-radius:4px;padding:1px 7px;margin-top:8px}
+  .off{background:#e9f5ec;color:var(--ok)}
+  .on{background:#e8f1fb;color:var(--acc)}
+  .howto{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-top:20px;font-size:13px}
+  .howto h3{margin:0 0 8px;font-size:14px;color:var(--acc)}
+  .howto ol{margin:0;padding-left:20px}
+  .howto li{margin:3px 0}
+  footer{font-size:11px;color:#8a97a8;margin:18px 0 6px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>✈️ 飞行工具箱</h1>
+  <div class="sub">CZ633 · 2026-12-17 广州 ZGGG → 内罗毕 HKJK 准备资料 · 仅供参考，飞行实施以 ATIS、签派和 EFB 资料为准</div>
+  <div class="grid">
+    <a class="card" href="hkjk.html"><span class="ico">📋</span><h2>HKJK 速查清单</h2><p>内罗毕机场频率、进港程序、速度阶梯、地面要点</p><span class="tag off">离线可用</span></a>
+    <a class="card" href="hkjk-cn.html"><span class="ico">🈶</span><h2>HKJK 简报中文对照</h2><p>Jeppesen 机场简报三页中文翻译</p><span class="tag off">离线可用</span></a>
+    <a class="card" href="dict.html"><span class="ico">🔍</span><h2>NOTAM 缩写查询器</h2><p>220 条常用缩写，中英双向即查，支持解码整段文本</p><span class="tag off">离线可用</span></a>
+    <a class="card" href="filter.html"><span class="ico">🧹</span><h2>NOTAM 筛选器</h2><p>粘贴原文自动筛出相关通告并中文化、标注缩写</p><span class="tag off">离线可用</span></a>
+    <a class="card" href="wx.html"><span class="ico">🌤️</span><h2>天气速览</h2><p>METAR/TAF 一键查询中文化，也支持粘贴解码</p><span class="tag on">实时查询需联网</span></a>
+    <a class="card" href="card.html"><span class="ico">📇</span><h2>简报卡生成器</h2><p>填写要点生成可打印的飞行简报卡</p><span class="tag off">离线可用</span></a>
+  </div>
+  <div class="howto">
+    <h3>📱 添加到 iPad 主屏幕（像 App 一样用）</h3>
+    <ol>
+      <li>用 <b>Safari</b> 打开本页面（必须 Safari，其他浏览器没有这个选项）</li>
+      <li>点<b>分享按钮</b>（方框+上箭头图标）</li>
+      <li>选择「<b>添加到主屏幕</b>」→ 完成，桌面出现 ✈️ 图标</li>
+      <li>首次联网打开后，全部页面已自动缓存——<b>飞行中断网也能用</b>；只有"天气速览"的实时查询需要网络</li>
+    </ol>
+  </div>
+  <footer>生成于 2026-12-16 · 内容更新后需重新上传部署</footer>
+</div>
+<script>
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(function(){});}
+</script>
+</body>
+</html>
