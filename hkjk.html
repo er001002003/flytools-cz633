@@ -1,0 +1,148 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b5cab">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HKJK 内罗毕 · 飞行速查清单</title>
+<style>
+  :root{--ink:#1a2433;--acc:#0b5cab;--warn:#b3261e;--ok:#1b7f3b;--line:#d7dee8;--bg:#f5f7fa;}
+  *{box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","Segoe UI",sans-serif;color:var(--ink);background:var(--bg);margin:0;padding:24px;line-height:1.55}
+  .sheet{max-width:900px;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:28px 32px}
+  h1{font-size:22px;margin:0 0 4px;color:var(--acc)}
+  .sub{color:#5a6b80;font-size:13px;margin-bottom:18px}
+  h2{font-size:16px;color:var(--acc);border-bottom:2px solid var(--acc);padding-bottom:4px;margin:26px 0 10px}
+  h3{font-size:14px;margin:14px 0 6px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+  th{background:#eef3f9}
+  .ck{list-style:none;padding:0;margin:6px 0}
+  .ck li{padding:4px 0 4px 2px;font-size:13.5px}
+  .ck li::before{content:"☐ ";font-size:15px;color:var(--acc)}
+  .warn{color:var(--warn);font-weight:bold}
+  .ok{color:var(--ok);font-weight:bold}
+  .note{background:#fff8e6;border-left:4px solid #e0a800;padding:8px 12px;font-size:12.5px;margin:10px 0}
+  .wx{background:#e9f5ec;border-left:4px solid var(--ok);padding:8px 12px;font-size:13px;margin:10px 0}
+  .tag{display:inline-block;background:var(--acc);color:#fff;border-radius:4px;font-size:11px;padding:1px 8px;margin-right:6px}
+  footer{font-size:11px;color:#8a97a8;margin-top:24px;border-top:1px solid var(--line);padding-top:8px}
+  @media print{body{background:#fff;padding:0}.sheet{border:none;border-radius:0}}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <h1>HKJK · 内罗毕乔莫·肯雅塔国际机场 — 飞行速查清单</h1>
+  <div class="sub">依据 Jeppesen 机场简报（2026-11 版，AIRAC 2612 覆盖期内）整理 · 计划飞行日：2026-12-17 · 仅供辅助，不能替代正式简报与放行资料</div>
+
+  <div class="wx">
+    <span class="tag">天气核实</span>
+    <b>METAR（16日 06Z）：</b>040° 3kt，CAVOK，22/14℃，Q1024，NOSIG<br>
+    <b>TAF（16日 06Z – 17日 12Z）：</b>06010KT 9999 FEW028 SCT080；16日 20–23Z 转 VRB03KT SCT020 BKN080；17日 08–11Z 转回 06010KT FEW027 SCT080<br>
+    <b>结论：<span class="ok">天气良好</span></b>，无雷雨、无低云低能见度预报；东非高原机场注意午后对流发展的例行监控。
+    来源：aviationweather.gov（NOTAM 请另行通过官方渠道确认）
+  </div>
+
+  <h2>一、频率与管制移交</h2>
+  <table>
+    <tr><th>项目</th><th>内容</th></tr>
+    <tr><td>ATS 主频率</td><td>126.2</td></tr>
+    <tr><td>进港管制链</td><td>ACC 移交进终端区 → 先给到 <b>FL200</b> 的下降许可 → 更低的下降许可由 <b>NBO 塔台</b> 发放</td></tr>
+    <tr><td>离场推出</td><td>机位上找 <b>Apron Control</b> 申请推出（不是塔台！）</td></tr>
+  </table>
+
+  <h2>二、进港程序（按跑道）</h2>
+  <h3>RWY 06</h3>
+  <ul class="ck">
+    <li>西/北向来的：经 <b>APR</b> 定位点，走 <b>CREB、GV VOR/DME、IRRAT、TIBET</b> 或雷达引导</li>
+    <li>东/南向来的：走 <b>ATEMU</b> 或雷达引导</li>
+    <li>相关航路点：APR、ATUNU、ATUDU、KENOS、IV VOR/DME</li>
+    <li class="warn">RWY 06 为右起落航线；目视进近走右三边时距 RWY 06 不得少于 1.5 NM（避开油罐区上空）</li>
+  </ul>
+  <h3>RWY 24</h3>
+  <ul class="ck">
+    <li>西向来：直线下高度至 <b>ATEMU、OKUMUD、TV VOR/DME</b> 或雷达引导</li>
+    <li>东向来：直飞 <b>ATEMU、EMGOK</b> 或雷达引导</li>
+  </ul>
+
+  <h2>三、终端区速度阶梯</h2>
+  <table>
+    <tr><th>位置</th><th>速度限制</th></tr>
+    <tr><td>TMA 边界（距 APR 50 NM）</td><td>最大 250 kt</td></tr>
+    <tr><td>25 NM 或触地前约 15 NM</td><td>最大 250 kt</td></tr>
+    <tr><td>IAF 或触地前约 5 NM</td><td>最大 210 kt</td></tr>
+    <tr><td>跑道入口前约 5 NM</td><td>150–160 kt</td></tr>
+  </table>
+  <ul class="ck">
+    <li>未获 ATC 另许可时，遵守仪表程序公布的速度限制；做不到及时报 ATC</li>
+  </ul>
+
+  <h2>四、雷达最低高度要点</h2>
+  <ul class="ck">
+    <li>过渡高度 <b>9000 ft 以下</b>，过渡高度层 <b>FL100</b>；9000 ft 以下运行注意换算</li>
+    <li>雷达管制扇区最低高度：6500 / 7000 / 7500 / 8000 / 9100 / 9600 ft 等，以图为准</li>
+    <li>垂直间隔配置：7500 / 9000 / 11000 / 13000 / 15000+ ft 对照表</li>
+    <li>MSA 参考 <b>R335 NDB</b>；高度由雷达管制统一指配</li>
+  </ul>
+
+  <h2>五、地面：滑行与停机</h2>
+  <ul class="ck">
+    <li class="warn">APU 重量 &gt; 15.6 吨：只允许在 RWY 24L 的停机坪上做 180° 转弯</li>
+    <li class="warn">全场禁止高速滑行</li>
+    <li>机位 F1–F9、J1–J9、14–21 为顶机位，需拖车推出</li>
+    <li>在 HK-P1、R335、R235、R030 区域自主滑行时也须保持警惕（Caution）</li>
+    <li>进机位前听 <b>引导员（marshaller）</b> 指挥；停机动向联系 <b>Apron Control</b></li>
+  </ul>
+
+  <h2>六、离场：开车与推出顺序</h2>
+  <ul class="ck">
+    <li class="warn">在机位上<b>不得</b>先向塔台要开车许可——顺序是：<b>先向 Apron Control 申请推出 → 推出到位 → 再按许可开车/滑跑</b></li>
+  </ul>
+
+  <h2>七、CZ633 航路运行要点（来自机组航路简报）</h2>
+  <h3>航路与通讯</h3>
+  <ul class="ck">
+    <li>CZ633 广州 ZGGG → 内罗毕 HKJK，航路 CANNBO 01F：ZGGG VIBOS R473 ZUH R200 BIGRO G221 SAMAS A202 ASSAD A202 DONGI VILAO ENBIL RAMEI Y20 BKK L301 DWI P762 LALIT LULDA DUGOS KAT G465 MLE L756 CLAVA UM432 AVARI UG424 MITCH NETAR EVOGO2C HKJK</li>
+    <li>主要交接点频率：LULDA 金奈 126.15（CPDLC VOMF，信息延迟需设 300 秒，HF 11285/5670）· DUGOS 科伦坡 124.9（VOMF 人工切换，HF 3470/5670）· SEBLO 马累 123.9（VRMF）· RULSA 孟买（VABF，HF 8879）· NETAR 内罗毕 125.3 (120.5)，HF 11300/5517</li>
+    <li class="warn">大部分区域 CPDLC 不主动切换下一管制区，需人工切换；洋区以数据链为主，语音质量差</li>
+    <li>多个 FIR 要求提前联系，主动报交接点 ETA，掌握主动权（"不主动、不拒绝"）</li>
+  </ul>
+  <h3>HKJK 本地频率（与机场页互补）</h3>
+  <ul class="ck">
+    <li>进近雷达 <b>122.3</b>（进近 119.7）· 塔台 <b>118.7</b> · 脱离跑道 121.6 · 滑行路线 G-J-J NO.6 · 直线滑行需报 POB</li>
+  </ul>
+  <h3>进近与着陆要点</h3>
+  <ul class="ck">
+    <li class="warn">通告（至 20 日）：夜间跑道关闭至 <b>0200Z</b> 才开放，广州离场时间无需提前</li>
+    <li>收通波信号清晰，TL100，MSA 西北侧 <b>9600 ft</b>；早晨进离场排队多，注意监听和周边动态</li>
+    <li class="warn">雷达引导可能给 20+ NM 长五边 + 标准气压 FL100 就许可建立盲降——建议 CDU 选带长五边过渡点的程序（如 BIRAT，修正海压 9100 ft），先申请沿程序下降、完成气压转换和进近检查单，再按部就班建立盲降，避免远距离不稳定进近</li>
+    <li>机场标高 5530 ft 小高原 + 小顺风；<b>部分跑道边灯不亮、无中心线灯</b>，夜着陆拉平判断受影响；防鸟击（落地后填机务检查 + ESMS 报告）</li>
+    <li class="warn">落地重量大：提前做充分着陆性能评估，选合适刹车档位；06 号正常 L 脱离，若需跑道头掉头提前通报以调进近间隔</li>
+  </ul>
+  <h3>航路风险</h3>
+  <ul class="ck">
+    <li>P762 可用 FL320/FL360；G465 除 FL320 外均可用（FL320/330 穿越专用）</li>
+    <li>沿赤道横穿多条南北向航路，洋区航班多、冲突 Watch；改高度避开穿越密集区</li>
+    <li>顺急流轴飞颠簸风险高；绕飞主动通报意图；洋区大面积对流可出发前与 SOC 协商北侧陆地备用航路</li>
+    <li>往南绕飞进入远洋区通讯保障变差，利弊权衡；备降场多在北侧，评估性能可适当多带油量</li>
+  </ul>
+
+  <h2>八、飞行日快速核对</h2>
+  <ul class="ck">
+    <li>出发前：向签派/官方渠道核对最新 NOTAM（本清单未包含实时 NOTAM）；确认夜间跑道关闭通告适用情况</li>
+    <li>下降前：确认使用跑道（06 / 24）、预设对应进场点与速度阶梯</li>
+    <li>过 TMA 边界：设 250 kt，核对 FL200 以下许可来源为塔台</li>
+    <li>目视进近 RWY 06：记住右三边 + ≥1.5 NM 油罐区约束</li>
+    <li>落地后：顶机位安排推出；联系 Apron Control</li>
+    <li>离场：Apron Control 推出优先于塔台开车许可</li>
+  </ul>
+
+  <div class="note">
+    <b>提醒：</b>本清单根据简报截图人工整理，个别小字（部分航路点拼写、机位编号）请以正式版本核对；天气数据截至查询时刻，起飞前请重新获取最新 METAR/TAF 和 NOTAM。祝飞行顺利！
+  </div>
+
+  <footer>生成于 2026-12-16 · 数据来源：Jeppesen HKJK 机场简报（Gen, Arr / Radar Mnm Alts / Arr Cont, Dep）+ 机组航路简报《广州～内罗毕CZ633》+ aviationweather.gov</footer>
+</div>
+</body>
+</html>
