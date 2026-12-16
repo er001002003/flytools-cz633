@@ -1,0 +1,242 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b5cab">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOTAM 缩写查询器</title>
+<style>
+  :root{--acc:#0b5cab;--line:#d7dee8;--bg:#f2f5f9;--warn:#b3261e;--ok:#1b7f3b}
+  *{box-sizing:border-box}
+  body{font-family:"Microsoft YaHei","Segoe UI",sans-serif;background:var(--bg);color:#1a2433;margin:0;padding:20px}
+  .wrap{max-width:1000px;margin:0 auto}
+  h1{font-size:20px;color:var(--acc);margin:0 0 4px}
+  .sub{font-size:12.5px;color:#5a6b80;margin-bottom:16px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 22px;margin-bottom:16px}
+  .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+  .tabs button{background:#fff;color:var(--acc);border:1px solid var(--acc);border-radius:20px;padding:8px 18px;font-size:13.5px;cursor:pointer;margin:0}
+  .tabs button.on{background:var(--acc);color:#fff;font-weight:bold}
+  .tabpage{display:none}
+  .tabpage.on{display:block}
+  label{font-size:13px;font-weight:bold;display:block;margin:6px 0 6px}
+  input[type=text],textarea{width:100%;padding:10px 12px;border:1px solid #b8c4d4;border-radius:6px;font-size:14px;font-family:inherit}
+  textarea{min-height:180px;font-family:Consolas,"Courier New",monospace;font-size:12.5px}
+  button.go{background:var(--acc);color:#fff;border:none;border-radius:6px;padding:9px 20px;font-size:14px;cursor:pointer;margin:8px 6px 0 0}
+  button.go.ghost{background:#fff;color:var(--acc);border:1px solid var(--acc)}
+  button.go:hover{opacity:.88}
+  .term{display:flex;align-items:baseline;gap:12px;border:1px solid var(--line);border-left:5px solid var(--acc);border-radius:6px;padding:9px 14px;margin:8px 0;background:#fbfcfe}
+  .term .k{font-family:Consolas,monospace;font-weight:bold;font-size:15px;color:#0b5cab;min-width:140px}
+  .term .zh{font-size:14px}
+  .term .cat{margin-left:auto;font-size:11px;background:#e8eef6;color:#333;border-radius:4px;padding:1px 8px;white-space:nowrap}
+  .term.exact{border-left-color:var(--ok);background:#f3faf4}
+  .term.clickable{cursor:pointer}
+  .term.clickable:hover{background:#eef4fb}
+  .none{color:#7a8698;font-size:13px;padding:10px 0}
+  .hint{font-size:12px;color:#7a8698;margin-top:8px}
+  .count{font-size:12.5px;color:#5a6b80;margin:8px 0}
+  .dictbox{background:#f3f7fd;border:1px solid #c9d8ef;border-radius:8px;padding:12px 16px;margin-bottom:14px;font-size:12.5px;line-height:2}
+  .dictbox b{color:var(--acc);font-family:Consolas,monospace}
+  pre.annot{white-space:pre-wrap;word-break:break-word;font-size:12.5px;margin:6px 0 0;font-family:Consolas,monospace;color:#333;background:#fbfcfe;border:1px solid var(--line);border-radius:6px;padding:10px 14px}
+  .abbr{border-bottom:1px dotted var(--acc);cursor:help;color:#0b5cab}
+  .catgroup{margin:16px 0 6px;font-size:13px;font-weight:bold;color:var(--acc);border-bottom:1px solid var(--line);padding-bottom:4px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:6px}
+  .grid .term{margin:0}
+  .grid .term .k{min-width:120px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>NOTAM 缩写查询器（本地离线）</h1>
+  <div class="sub">输入缩写（如 U/S）或中文（如「关闭」）反查含义；粘贴 NOTAM 原文可批量解码；也有全量词典可浏览。所有处理都在本机浏览器完成，不联网。</div>
+
+  <div class="tabs">
+    <button id="tb1" class="on" onclick="showTab(1)">🔍 缩写查询</button>
+    <button id="tb2" onclick="showTab(2)">📄 解码文本</button>
+    <button id="tb3" onclick="showTab(3)">📚 全部词典</button>
+  </div>
+
+  <div class="card tabpage on" id="pg1">
+    <label>输入缩写或中文含义（实时出结果，支持双向查询）</label>
+    <input type="text" id="q" placeholder="试试：CLSD / U/S / RWY / PAPI ／ 中文：关闭 / 跑道 / 不可用" oninput="doSearch()">
+    <div id="qres" style="margin-top:12px"><div class="none">输入缩写或中文开始查询。</div></div>
+    <div class="hint">查不到？可能词典未收录——直接把缩写发助手确认，确认后我会补进词典。</div>
+  </div>
+
+  <div class="card tabpage" id="pg2">
+    <label>粘贴 NOTAM 原文（可多条，一次全解）</label>
+    <textarea id="raw" placeholder="A1234/26 NOTAMN&#10;Q) HKNA/QRXXC/IV/BO/A/000/999/0058S03655E005&#10;A) HKJK&#10;B) 2612170200 C) 2612200600&#10;E) RWY 06/24 CLSD ..."></textarea>
+    <button class="go" onclick="decodeText()">解码</button>
+    <button class="go ghost" onclick="clearPaste()">清空</button>
+    <div id="dres"></div>
+  </div>
+
+  <div class="card tabpage" id="pg3">
+    <label>筛选词典（字母或中文都行）</label>
+    <input type="text" id="bf" placeholder="如：灯 / RWY / CLS" oninput="renderBrowse()">
+    <div class="count" id="bcount"></div>
+    <div id="blist"></div>
+    <div class="hint">点击任意词条可跳回「缩写查询」页。</div>
+  </div>
+
+  <div class="hint" style="text-align:center">词典共 <span id="dcount"></span> 条，整理自公开航空情报资料与日常 NOTAM 用法；官方全量缩写表为 Eurocontrol EAD《Explanation of Abbreviations and Acronyms for the NOTAM Service》（需 EAD 账号获取），拿到官方文档可发助手合并成完整版。</div>
+</div>
+
+<script>
+// ===== 词典：[缩写, 中文, 分类] =====
+const ENTRIES=[
+// 通告类型
+['NOTAMN','新通告','类型'],['NOTAMR','替代通告','类型'],['NOTAMC','取消通告','类型'],['NOTAM','通告','类型'],
+['SNOWTAM','雪/道面污染专项报告','类型'],['ASHTAM','火山灰通告','类型'],['NIL','无（该条无内容）','类型'],['CNL','已取消','类型'],
+['REPLACES','替代（此前通告）','类型'],['CANCELS','取消（此前通告）','类型'],
+// 状态
+['U/S','不可用','状态'],['UNSVC','不可用','状态'],['OUT OF SERVICE','停用/不可用','状态'],
+['CLSD','关闭','状态'],['CLOSED','关闭','状态'],['CLOSING','正在关闭','状态'],['WIP','施工','状态'],
+['DLA','延迟','状态'],['EST','预计','状态'],['PERM','永久','状态'],
+['PPR','需事先许可','状态'],['COORD','需协调','状态'],['H24','24 小时（连续运行）','状态'],
+['REQ','需要','状态'],['AVBL','可用','状态'],['UNAVBL','不可用','状态'],
+['ACT','已生效/活跃','状态'],['SUSP','暂停','状态'],['SUSPENDED','暂停','状态'],['RESUMED','已恢复','状态'],
+['TEMP','临时','状态'],['TMP','临时','状态'],['INTERMITTENT','间歇性','状态'],['DAILY','每日','状态'],
+['MOD','修改','状态'],['AMD','修订','状态'],['UPD','更新','状态'],['AUTH','授权','状态'],
+// 机场与跑道
+['AD','机场','机场与跑道'],['AERODROME','机场','机场与跑道'],['ARP','机场基准点','机场与跑道'],
+['ALTN','备降场','机场与跑道'],['DEST','目的地机场','机场与跑道'],
+['RWY','跑道','机场与跑道'],['TWY','滑行道','机场与跑道'],['TAXIWAY','滑行道','机场与跑道'],
+['APRON','机坪','机场与跑道'],['STAND','机位','机场与跑道'],['BAY','机位','机场与跑道'],
+['TDZ','接地带','机场与跑道'],['THR','跑道入口','机场与跑道'],['DISPLACED THR','跑道入口内搬','机场与跑道'],
+['LDG','着陆','机场与跑道'],['STOPWAY','停止道','机场与跑道'],['CLEARWAY','净空道','机场与跑道'],
+['TORA','可用起飞滑跑距离','机场与跑道'],['TODA','可用起飞距离','机场与跑道'],['ASDA','可用加速停止距离','机场与跑道'],['LDA','可用着陆距离','机场与跑道'],
+['RESA','跑道端安全区','机场与跑道'],['EMAS','跑道端拦阻系统','机场与跑道'],['PCN','道面承载力等级','机场与跑道'],
+['HOT SPOT','跑道热点（侵入风险点）','机场与跑道'],['RWY END','跑道端','机场与跑道'],['TWY END','滑行道端','机场与跑道'],
+['INT','交叉口','机场与跑道'],['SEG','段','机场与跑道'],['PSN','位置','机场与跑道'],
+['ELEV','标高/高程','机场与跑道'],['AMSL','平均海拔以上','机场与跑道'],['HOLDING POINT','等待位置','机场与跑道'],
+['HOLDING BAY','等待坪','机场与跑道'],['RWY TURNPAD','跑道掉头坪','机场与跑道'],['RAPID EXIT','快速脱离道','机场与跑道'],
+['FIFO','机位先占先用','机场与跑道'],['MARKINGS','道面标志','机场与跑道'],['SIGNS','标志牌','机场与跑道'],
+['LIGHTS','灯光','机场与跑道'],['SERVICE RD','服务道路','机场与跑道'],['PERIMETER FENCE','周界围栏','机场与跑道'],
+// 灯光
+['TLO','跑道入口灯','灯光'],['HIRL','精密进近跑道边灯（高强度）','灯光'],['MIRL','中等强度跑道边灯','灯光'],
+['RCLS','跑道边灯','灯光'],['CLNS','跑道中心线灯','灯光'],['REIL','跑道入口识别灯','灯光'],
+['LGTD','设有灯光','灯光'],['PAPI','精密进近航道指示器','灯光'],
+['MALSR','中等强度进近灯系统','灯光'],['ALSF','序列闪光灯进近灯光系统','灯光'],['SOLS','全向简易进近灯系统','灯光'],
+['SIL','简易进近灯光系统','灯光'],['TWY LGT','滑行道灯','灯光'],['APRON LGT','机坪灯','灯光'],['OBSTR LTG','障碍灯','灯光'],
+// 导航通信
+['ILS','仪表着陆系统','导航通信'],['CAT I','I 类精密进近','导航通信'],['CAT II','II 类精密进近运行','导航通信'],['CAT III','III 类精密进近运行','导航通信'],
+['APV','带垂直引导的进近','导航通信'],['LOC','航向信标','导航通信'],['LLZ','着陆信标','导航通信'],['GS','下滑信标','导航通信'],['GP','下滑信标','导航通信'],
+['GLIDESLOPE','下滑道','导航通信'],['VOR','全向信标','导航通信'],['VORTAC','VOR/DME 组合台','导航通信'],['TACAN','战术空中导航','导航通信'],
+['DVOR','多普勒 VOR','导航通信'],['DME','测距仪','导航通信'],['NDB','无方向信标','导航通信'],
+['RAIM','GNSS 完好性监测','导航通信'],['RNAV','区域导航','导航通信'],['RNP','所需导航性能','导航通信'],
+['RVSM','缩小垂直间隔','导航通信'],['GNSS','全球卫星导航','导航通信'],['GBAS','卫星着陆系统','导航通信'],
+['SID','标准仪表离场','导航通信'],['STAR','标准终端进场程序','导航通信'],['CRS','航迹/径向线','导航通信'],['MAGVAR','磁差','导航通信'],
+['FIS','飞行情报服务','导航通信'],['FREQ','频率','导航通信'],['VHF','甚高频通信','导航通信'],['HF','高频通信','导航通信'],
+// 空域
+['FIR','飞行情报区','空域'],['UIR','情报区（高空）','空域'],['TMA','终端管制区','空域'],['CTR','管制地带','空域'],
+['ATZ','机场交通地带','空域'],['CTA','管制区','空域'],
+['ATS','航空服务（通播等）','空域'],['ATC','空中交通管制','空域'],['ATIS','终端自动通播（自动天气）','空域'],['D-ATIS','数据链自动通播','空域'],['ACC','区域管制中心','空域'],
+['TFR','临时限制区','空域'],['DANGER','危险区','空域'],['PROHIB','禁区','空域'],['RESTRICTED','限制区','空域'],['MOA','军事训练空域','空域'],
+['UAS','无人机','空域'],['DRONE','无人机','空域'],['SUAS','小型无人机系统','空域'],['ADS-B','广播式自动相关监视','空域'],
+['ATS RTE','航路','空域'],['AWY','航路（Airway）','空域'],
+// 程序与最低标准
+['APCH','进近','程序与最低标准'],['APP','进近','程序与最低标准'],['MISSED APPROACH','复飞','程序与最低标准'],['GO-AROUND','复飞','程序与最低标准'],
+['DA','决断高度/高','程序与最低标准'],['MDH','最低下降高度/高','程序与最低标准'],['OCA','运行超障高度','程序与最低标准'],['MINIMA','最低标准','程序与最低标准'],
+['CIRCLING','目视盘旋','程序与最低标准'],['VFR','目视飞行规则','程序与最低标准'],['IFR','仪表飞行规则','程序与最低标准'],
+['MORA','最低偏航高度','程序与最低标准'],['MEA','最低航路高度','程序与最低标准'],['FAF','最后进近定位点','程序与最低标准'],['FAP','最后进近点','程序与最低标准'],
+['LVP','低能见度程序','程序与最低标准'],['LVTO','低能见度起飞','程序与最低标准'],
+['TAXI','滑行','程序与最低标准'],['PUSHBACK','推出','程序与最低标准'],
+// 障碍物与净空
+['OBST','障碍物','障碍物与净空'],['OBSTR','障碍物（异体写法）','障碍物与净空'],['CRANE','起重机','障碍物与净空'],['TOWER','塔/构筑物','障碍物与净空'],
+['ANTENNA','天线','障碍物与净空'],['CHIMNEY','烟囱','障碍物与净空'],['WIRE','线缆','障碍物与净空'],
+['BIRD','鸟类活动','障碍物与净空'],['WILDLIFE','野生动物活动','障碍物与净空'],
+// 天气与道面
+['SNOW','雪','天气与道面'],['ICE','冰','天气与道面'],['ICING','结冰','天气与道面'],['SLIPPERY','湿滑','天气与道面'],['WET','潮湿','天气与道面'],
+['CONTAMINATION','污染','天气与道面'],['CONTAM','污染（缩写）','天气与道面'],['STANDING WATER','积水','天气与道面'],['LOOSE SFC','松散道面','天气与道面'],
+['DAMAGED PAVEMENT','道面破损','天气与道面'],['PAVEMENT','道面','天气与道面'],['SFC','道面/表面','天气与道面'],['VIS','能见度','天气与道面'],
+['RVR','跑道视程','天气与道面'],['SAND','沙','天气与道面'],['DUST','沙尘','天气与道面'],
+// 燃油与地面保障
+['FUEL','航油','燃油与地面保障'],['JET A1','航空煤油 Jet A-1','燃油与地面保障'],['AVGAS','航空汽油','燃油与地面保障'],
+['ARFF','飞机消防救援','燃油与地面保障'],['RFFS','航空器救援与消防服务','燃油与地面保障'],['GSE','地面保障设备','燃油与地面保障'],
+['FOD','外来物（碎石工具等）','燃油与地面保障'],['DEIC','除冰','燃油与地面保障'],['ANTI-ICE','防冰','燃油与地面保障'],
+['GPU','地面电源','燃油与地面保障'],['GROUND HANDLING','地面勤务代理','燃油与地面保障'],
+// 其他
+['MH','平均海平面','其他'],['BLW','低于','其他'],['ABV','高于','其他'],['ACFT','航空器','其他'],
+['UTC','协调世界时','其他'],['DST','夏令时','其他'],['TBN','详情待定','其他'],
+['NM','海里','其他'],['FT','英尺','其他'],['DMS','度分秒','其他'],['COORDS','坐标','其他'],['LAT','纬度','其他'],['LON','经度','其他'],
+['AIP','航空情报汇编','其他'],['AMDT','修订本','其他'],['AIRAC','航空情报统一循环','其他'],['SUP','AIP 补充资料','其他'],['AIS','航空情报服务','其他']
+];
+const CATS=['类型','状态','机场与跑道','灯光','导航通信','空域','程序与最低标准','障碍物与净空','天气与道面','燃油与地面保障','其他'];
+const DICT={};ENTRIES.forEach(e=>{DICT[e[0]]=e[1]});
+const DICT_RE=new RegExp('(?<![A-Za-z0-9])('+Object.keys(DICT).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(?![A-Za-z0-9])','gi');
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function showTab(n){
+  for(let i=1;i<=3;i++){
+    document.getElementById('pg'+i).classList.toggle('on',i===n);
+    document.getElementById('tb'+i).classList.toggle('on',i===n);
+  }
+}
+function termHtml(e,exact){
+  return `<div class="term${exact?' exact':''}"><span class="k">${esc(e[0])}</span><span class="zh">${esc(e[1])}</span><span class="cat">${esc(e[2])}</span></div>`;
+}
+function doSearch(){
+  const q=document.getElementById('q').value.trim();
+  const box=document.getElementById('qres');
+  if(!q){box.innerHTML='<div class="none">输入缩写或中文开始查询。</div>';return}
+  const qu=q.toUpperCase();
+  const hits=[];
+  for(const e of ENTRIES){
+    const k=e[0].toUpperCase(),z=e[1];
+    let rank=-1;
+    if(k===qu)rank=0;
+    else if(z.includes(q))rank=1;
+    else if(k.startsWith(qu))rank=2;
+    else if(k.includes(qu))rank=3;
+    if(rank>=0)hits.push({e,rank});
+  }
+  hits.sort((a,b)=>a.rank-b.rank||a.e[0].length-b.e[0].length);
+  if(!hits.length){box.innerHTML=`<div class="none">没有找到「${esc(q)}」——词典未收录该词条。直接把缩写发助手确认含义，确认后我会补进词典。</div>`;return}
+  box.innerHTML=`<div class="count">找到 ${hits.length} 条：</div>`+hits.map(h=>termHtml(h.e,h.rank===0)).join('');
+}
+function annotate(s){
+  return esc(s).replace(DICT_RE,m=>`<span class="abbr" title="${esc(DICT[m.toUpperCase()])}">${m}</span>`);
+}
+function decodeText(){
+  const text=document.getElementById('raw').value;
+  const box=document.getElementById('dres');
+  if(!text.trim()){box.innerHTML='<div class="none">请先粘贴 NOTAM 原文。</div>';return}
+  const found=new Map();
+  for(const m of text.match(DICT_RE)||[])found.set(m.toUpperCase(),DICT[m.toUpperCase()]);
+  if(!found.size){box.innerHTML='<div class="none">没有检测到词典内的缩写（可能是词典未收录的写法）。可用「缩写查询」页逐个查证。</div>';return}
+  let html=`<div class="dictbox" style="margin-top:12px">📖 检测到 <b>${found.size}</b> 个缩写：<br>`+
+    [...found].map(([k,z])=>`<b>${esc(k)}</b> = ${esc(z)}`).join('；')+`</div>`;
+  html+=`<div style="font-size:13px;margin-top:10px;font-weight:bold">原文（蓝色虚线词悬停看含义）：</div><pre class="annot">${annotate(text)}</pre>`;
+  box.innerHTML=html;
+}
+function clearPaste(){
+  document.getElementById('raw').value='';
+  document.getElementById('dres').innerHTML='';
+}
+function renderBrowse(){
+  const raw=document.getElementById('bf').value.trim();
+  const f=raw.toUpperCase();
+  const box=document.getElementById('blist');
+  let html='',n=0;
+  for(const cat of CATS){
+    const items=ENTRIES.filter(e=>e[2]===cat&&(!raw||e[0].toUpperCase().includes(f)||e[1].includes(raw)));
+    if(!items.length)continue;
+    html+=`<div class="catgroup">${esc(cat)}（${items.length}）</div><div class="grid">`;
+    for(const e of items){n++;html+=`<div class="term clickable" onclick="pick(this)" data-k="${esc(e[0])}"><span class="k">${esc(e[0])}</span><span class="zh">${esc(e[1])}</span></div>`}
+    html+='</div>';
+  }
+  document.getElementById('bcount').textContent=n?`显示 ${n} 条`:'没有匹配的词条';
+  box.innerHTML=html;
+}
+function pick(el){
+  document.getElementById('q').value=el.getAttribute('data-k');
+  showTab(1);doSearch();
+  window.scrollTo(0,0);
+}
+document.getElementById('dcount').textContent=ENTRIES.length;
+renderBrowse();
+</script>
+</body>
+</html>
